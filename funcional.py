@@ -1,4 +1,5 @@
 from collections import namedtuple
+from functools import reduce
 
 ALIQUOTA_PADRAO = 0.25
 
@@ -54,5 +55,59 @@ def economia_total(itens):
             itens
         )
     )
-
     return round(imposto_padrao - total_impostos(itens), 2)
+
+def criar_calculadora(aliquota_padrao):
+    if aliquota_padrao < 0:
+        raise ValueError("A alíquota não pode ser negativa")
+
+    def calcular(item):
+        if item.categoria == "cesta_basica":
+            taxa = 0.0
+        elif item.categoria == "reduzido":
+            taxa = aliquota_padrao * 0.40
+        elif item.categoria == "padrao":
+            taxa = aliquota_padrao
+        else:
+            raise ValueError("Categoria inválida")
+
+        imposto = round(item.preco * taxa, 2)
+        return round(imposto * item.quantidade, 2)
+
+    return calcular
+
+def compor(*funcoes):
+    return reduce(
+        lambda acumulada, funcao:
+            lambda x, acumulada=acumulada, funcao=funcao:
+                acumulada(funcao(x)),
+        funcoes,
+        lambda x: x
+    )
+
+def gerar_relatorio(itens):
+    def total_categoria(categoria):
+        return round(
+            sum(
+                map(
+                    lambda item: item.preco * item.quantidade
+                    + imposto_item(item),
+                    filter(
+                        lambda item: item.categoria == categoria,
+                        itens
+                    )
+                )
+            ),
+            2
+        )
+
+    return {
+        "por_categoria": {
+            "cesta_basica": total_categoria("cesta_basica"),
+            "reduzido": total_categoria("reduzido"),
+            "padrao": total_categoria("padrao")
+        },
+        "total_impostos": total_impostos(itens),
+        "total": total_compra(itens),
+        "economia": economia_total(itens)
+    }
